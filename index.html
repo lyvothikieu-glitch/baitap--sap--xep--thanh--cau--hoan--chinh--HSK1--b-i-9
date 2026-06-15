@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sắp xếp câu tiếng Trung</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap');
+        
+        :root { 
+            --primary: #e63946; 
+            --secondary: #1d3557; 
+            --bg: #f1faee; 
+        }
+        
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background-color: var(--bg); 
+            margin: 0; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+        }
+        
+        .game-container { 
+            background: white; 
+            width: 95%; 
+            max-width: 800px; 
+            padding: 30px; 
+            border-radius: 20px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); 
+            text-align: center; 
+        }
+        
+        .screen { display: none; }
+        .active { display: block; animation: fadeIn 0.5s; }
+        
+        h1 { color: var(--secondary); margin-bottom: 25px; }
+        
+        input[type="text"] { 
+            padding: 15px; width: 70%; border: 2px solid #ddd; 
+            border-radius: 10px; font-size: 18px; margin-bottom: 20px; outline: none; text-align: center;
+        }
+        
+        button { 
+            background: var(--primary); color: white; border: none; 
+            padding: 15px 40px; border-radius: 10px; font-size: 20px; 
+            cursor: pointer; font-weight: bold; transition: 0.3s;
+        }
+        button:hover { background: #c12e3a; transform: translateY(-2px); }
+        
+        .chinese-text { 
+            font-family: "Ma Shan Zheng", "STKaiti", "Kaiti", serif; 
+            font-size: 32px; line-height: 1.2; 
+        }
+        
+        /* Cấu hình ẩn/hiện Pinyin */
+        .pinyin { 
+            font-size: 16px; color: #555; margin-bottom: 2px; 
+            font-family: Arial, sans-serif !important; display: block;
+            opacity: 0; transition: opacity 0.5s ease-in-out; /* Ẩn pinyin ban đầu */
+        }
+        .show-pinyin .pinyin { opacity: 1; } /* Lớp này được thêm vào sau 10s */
+        
+        .header-info { 
+            display: flex; justify-content: space-between; margin-bottom: 20px; font-weight: bold; font-size: 18px; color: var(--secondary);
+        }
+        
+        .drop-zone { 
+            min-height: 120px; border: 3px dashed #a8dadc; border-radius: 15px; 
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: center; 
+            gap: 10px; padding: 20px; margin-bottom: 25px; background: #f8f9fa; 
+        }
+        
+        .word-bank { 
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 20px;
+        }
+        
+        .word-box { 
+            display: flex; flex-direction: column; align-items: center; padding: 10px 15px; 
+            background: white; border: 2px solid var(--secondary); border-radius: 12px; 
+            cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: 0.2s; user-select: none;
+        }
+        .word-box:active { transform: scale(0.95); }
+        
+        .word-box.correct-style { 
+            border-color: var(--primary); transform: scale(1.05); background-color: #fff5f5;
+        }
+        .word-box.correct-style .chinese-text, .show-pinyin .word-box.correct-style .pinyin { 
+            color: var(--primary); font-weight: bold; 
+        }
+        
+        /* Khung hiển thị đáp án dịch */
+        #translation-box {
+            display: none; background: #e8f4f8; border-left: 5px solid #457b9d; 
+            padding: 15px; border-radius: 8px; font-size: 18px; color: #1d3557; 
+            font-weight: bold; margin-bottom: 20px; animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    </style>
+</head>
+<body>
+    <div class="game-container" id="game-container">
+        <div id="start-screen" class="screen active">
+            <h1>Sắp xếp câu tiếng Trung</h1>
+            <p style="color: #666; margin-bottom: 20px;">Không giới hạn thời gian. Pinyin sẽ xuất hiện trợ giúp sau 10 giây.</p>
+            <input type="text" id="player-name" placeholder="Nhập tên của bạn để bắt đầu...">
+            <br><button onclick="startGame()">Bắt đầu</button>
+        </div>
+        
+        <div id="game-screen" class="screen">
+            <div class="header-info">
+                <span>👤 <span id="display-name"></span></span>
+                <span>🏆 Điểm: <span id="score">0</span></span>
+            </div>
+            
+            <div id="question-count" style="margin-bottom: 10px; font-style: italic; color: #555;"></div>
+            
+            <div class="drop-zone" id="dropZone"></div>
+            
+            <div id="translation-box"></div>
+            
+            <div class="word-bank" id="wordBank"></div>
+            
+            <div id="msg" style="margin-top: 10px; font-weight: bold; font-size: 22px; min-height: 30px; color: var(--primary);"></div>
+        </div>
+        
+        <div id="end-screen" class="screen">
+            <h1>Hoàn Thành Bài Tập!</h1>
+            <h2 id="final-score-text" style="font-size: 40px; color: var(--primary); margin: 20px 0;"></h2>
+            <button onclick="location.reload()">Chơi lại</button>
+        </div>
+    </div>
+
+    <audio id="snd-win" preload="auto">
+        <source src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="snd-final" preload="auto">
+        <source src="https://www.soundjay.com/misc/sounds/tada-fanfare-01.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const questions = [
+            { 
+                correct: [{hz: "朋友", py: "péngyou"}, {hz: "在", py: "zài"}, {hz: "茶馆儿", py: "cháguǎnr"}, {hz: "喝", py: "hē"}, {hz: "茶", py: "chá"}, {hz: "。", py: ""}],
+                vi: "Bạn bè uống trà ở quán trà."
+            },
+            { 
+                correct: [{hz: "你的", py: "nǐ de"}, {hz: "儿子", py: "érzi"}, {hz: "在", py: "zài"}, {hz: "医院", py: "yīyuàn"}, {hz: "工作", py: "gōngzuò"}, {hz: "吗", py: "ma"}, {hz: "?", py: ""}],
+                vi: "Con trai bạn làm việc ở bệnh viện phải không?"
+            },
+            { 
+                correct: [{hz: "我", py: "wǒ"}, {hz: "不在", py: "bú zài"}, {hz: "家", py: "jiā"}, {hz: "吃饭", py: "chīfàn"}, {hz: "。", py: ""}],
+                vi: "Tôi không ăn cơm ở nhà."
+            },
+            { 
+                correct: [{hz: "我们的", py: "wǒmen de"}, {hz: "儿子", py: "érzi"}, {hz: "在", py: "zài"}, {hz: "老师家", py: "lǎoshī jiā"}, {hz: "学习", py: "xuéxí"}, {hz: "汉语", py: "Hànyǔ"}, {hz: "。", py: ""}],
+                vi: "Con trai chúng tôi học tiếng Trung ở nhà thầy giáo."
+            },
+            { 
+                correct: [{hz: "你的", py: "nǐ de"}, {hz: "爸爸", py: "bàba"}, {hz: "和", py: "hé"}, {hz: "妈妈", py: "māma"}, {hz: "在", py: "zài"}, {hz: "哪儿", py: "nǎr"}, {hz: "工作", py: "gōngzuò"}, {hz: "?", py: ""}],
+                vi: "Bố và mẹ của bạn làm việc ở đâu?"
+            },
+            { 
+                correct: [{hz: "我", py: "wǒ"}, {hz: "想", py: "xiǎng"}, {hz: "在", py: "zài"}, {hz: "商店", py: "shāngdiàn"}, {hz: "买", py: "mǎi"}, {hz: "一个", py: "yí ge"}, {hz: "杯子", py: "bēizi"}, {hz: "。", py: ""}],
+                vi: "Tôi muốn mua một cái cốc ở cửa hàng."
+            },
+            { 
+                correct: [{hz: "老师", py: "lǎoshī"}, {hz: "星期五", py: "xīngqīwǔ"}, {hz: "不", py: "bù"}, {hz: "在", py: "zài"}, {hz: "学校", py: "xuéxiào"}, {hz: "工作", py: "gōngzuò"}, {hz: "。", py: ""}],
+                vi: "Thầy giáo không làm việc ở trường vào thứ Sáu."
+            }
+        ];
+
+        let currentQ = 0, score = 0, currentIndex = 0;
+        let pinyinTimer;
+
+        function startGame() {
+            const name = document.getElementById('player-name').value.trim();
+            if (name === "") { alert("Vui lòng nhập tên!"); return; }
+            document.getElementById('display-name').innerText = name;
+            showScreen('game-screen');
+            loadQuestion();
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function loadQuestion() {
+            if (currentQ >= questions.length) { endGame(); return; }
+            
+            const q = questions[currentQ];
+            const wordBank = document.getElementById('wordBank');
+            
+            // Reset UI cho câu hỏi mới
+            document.getElementById('dropZone').innerHTML = '';
+            wordBank.innerHTML = '';
+            document.getElementById('msg').innerText = '';
+            document.getElementById('translation-box').style.display = 'none';
+            document.getElementById('game-screen').classList.remove('show-pinyin');
+            
+            document.getElementById('question-count').innerText = `Câu ${currentQ + 1} / ${questions.length}`;
+            currentIndex = 0; 
+
+            // Cài đặt đếm 10 giây hiện Pinyin
+            clearTimeout(pinyinTimer);
+            pinyinTimer = setTimeout(() => {
+                document.getElementById('game-screen').classList.add('show-pinyin');
+            }, 10000);
+
+            // Render các nút từ vựng bị xáo trộn
+            let shuffled = [...q.correct].sort(() => Math.random() - 0.5);
+            shuffled.forEach(item => {
+                const box = document.createElement('div');
+                box.className = 'word-box';
+                box.innerHTML = `<span class="pinyin">${item.py}</span><span class="chinese-text">${item.hz}</span>`;
+                box.onclick = () => checkWord(item, box);
+                wordBank.appendChild(box);
+            });
+        }
+
+        function checkWord(item, element) {
+            const q = questions[currentQ];
+            
+            // Nếu bấm đúng từ theo thứ tự
+            if (item.hz === q.correct[currentIndex].hz) {
+                element.style.visibility = 'hidden'; // Ẩn từ ở kho đi
+                
+                const correctBox = document.createElement('div');
+                correctBox.className = 'word-box';
+                correctBox.innerHTML = `<span class="pinyin">${item.py}</span><span class="chinese-text">${item.hz}</span>`;
+                document.getElementById('dropZone').appendChild(correctBox);
+                
+                currentIndex++;
+
+                // Khi xếp xong toàn bộ câu
+                if (currentIndex === q.correct.length) {
+                    clearTimeout(pinyinTimer); // Hủy đếm ngược Pinyin
+                    document.getElementById('game-screen').classList.add('show-pinyin'); // Luôn hiện Pinyin khi xem lại đáp án
+                    
+                    score += 100; 
+                    document.getElementById('score').innerText = score;
+                    
+                    // Phát âm thanh
+                    const winSnd = document.getElementById('snd-win');
+                    winSnd.currentTime = 0;
+                    winSnd.play().catch(e => {});
+                    
+                    // Thêm hiệu ứng cho câu vừa xếp
+                    document.querySelectorAll('#dropZone .word-box').forEach(box => box.classList.add('correct-style'));
+                    document.getElementById('msg').innerText = "Chính xác! ✨";
+                    
+                    // Hiện khung dịch tiếng Việt
+                    const transBox = document.getElementById('translation-box');
+                    transBox.innerText = `Dịch nghĩa: ${q.vi}`;
+                    transBox.style.display = 'block';
+                    
+                    // Chờ 4 giây cho học viên đọc dịch nghĩa rồi tự chuyển câu
+                    setTimeout(nextQuestion, 4000);
+                }
+            } else {
+                // Hiệu ứng rung báo lỗi nếu bấm sai từ
+                element.style.animation = "shake 0.3s";
+                setTimeout(() => element.style.animation = "", 300);
+            }
+        }
+
+        function nextQuestion() { 
+            currentQ++; 
+            loadQuestion(); 
+        }
+
+        function endGame() { 
+            showScreen('end-screen'); 
+            document.getElementById('final-score-text').innerText = `Tổng điểm: ${score}`;
+            const finalSnd = document.getElementById('snd-final');
+            finalSnd.currentTime = 0;
+            finalSnd.play().catch(e => {});
+        }
+    </script>
+</body>
+</html>
